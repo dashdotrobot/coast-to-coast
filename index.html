@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coast to coast</title>
+<meta name="claude:search" content="A one-page interactive story in two scenes. On a map of the continental United States you drag a paper airplane from Tacoma to New York City, then fly a jet to Seattle to reveal a big red heart. The page scrolls to five scrambled children's letter blocks, and spelling the name with them makes a slim townhouse rise around them. A small drag-and-drop game, word puzzle or animated love note.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Overpass:wght@500;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --sea:light-dark(#86cdea,#0b2a42);--deep:light-dark(#5db0d3,#071d2f);
+  --land:light-dark(#fdfefb,#2b6385);--ink:light-dark(#12304a,#f2f9fc);
+  --red:light-dark(#dc2138,#ff5a6b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sea);color:var(--ink);font:500 17px/1.5 Overpass,"Segoe UI",sans-serif;overflow-x:clip}
+section{height:100%;position:relative}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#trip{display:grid;grid-template-rows:auto minmax(0,1fr)}
+header{padding:clamp(20px,4vh,40px) 16px 16px;text-align:center}
+h1{margin:0;font-size:clamp(32px,5vw,46px);font-weight:800;line-height:1.05}
+</style>
+<section id="trip">
+<header>
+  <h1>Coast to coast</h1>
+</header>
+
+<style>
+svg{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+#map{padding:0 12px 16px}
+#shade{fill:var(--deep)}
+#land{fill:var(--land);stroke:var(--ink);stroke-width:3;stroke-linejoin:round}
+#route{fill:none;stroke:var(--red);stroke-width:4;stroke-linecap:round;stroke-dasharray:3 13}
+.city circle{fill:var(--red);stroke:var(--land);stroke-width:3}
+.city text{fill:var(--ink);font-weight:800;stroke:var(--land);stroke-width:6;stroke-linejoin:round;paint-order:stroke}
+#craft{cursor:grab;outline:none}
+#craft.held{cursor:grabbing}
+#hit{fill:transparent;stroke:none}
+#craft:focus-visible #hit{stroke:var(--red);stroke-width:3}
+.skin{stroke:#12304a;stroke-width:2.5;stroke-linejoin:round;transition:transform .25s ease-in,opacity .25s}
+.gone .skin{transform:scale(0) rotate(120deg);opacity:0}
+#jet,#paper{animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
+#heart path{animation:pop .7s cubic-bezier(.3,1.6,.5,1),beat 1.6s .9s ease-in-out infinite}
+@keyframes pop{from{transform:scale(0)}}
+@keyframes beat{50%{transform:scale(1.05)}}
+[hidden]{display:none!important}
+</style>
+<svg id="map" viewBox="0 0 1000 700" role="group" aria-label="Map of the continental United States">
+  <path id="shade" transform="translate(9 12)"/>
+  <path id="land"/>
+  <path id="route"/>
+  <g class="city" id="west"><circle/><text></text></g>
+  <g class="city" id="nyc"><circle/><text text-anchor="end">New York City</text></g>
+
+  <g id="heart" hidden role="img" aria-label="A large red heart">
+    <path fill="var(--red)" d="M0 118C-46 76-138 18-138-52C-138-98-104-126-68-126C-38-126-14-110 0-82C14-110 38-126 68-126C104-126 138-98 138-52C138 18 46 76 0 118Z"/>
+  </g>
+
+  <!-- Both aircraft are drawn facing right (east), centred on 0,0 -->
+  <g id="craft" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="100">
+    <circle id="hit" r="46"/>
+    <g class="skin">
+      <g id="paper">
+        <path fill="#b9cfda" d="M46 0L-20 5L-15 25L-3 12Z"/>
+        <path fill="#fff" d="M46 0L-42-25L-20 5Z"/>
+        <path fill="#e6eff3" d="M46 0L-3 12L16 25Z"/>
+      </g>
+      <g id="jet" hidden>
+        <path fill="#c9d8e0" d="M6-9L-14-28L-5-28L20-9Z"/>
+        <path fill="#dc2138" d="M-34-7L-47-31L-35-31L-17-9Z"/>
+        <path fill="#fff" d="M-46-5C-42-10-34-11-24-11L28-11C42-11 53-4 53 1C53 7 42 10 28 10L-18 10C-32 10-42 4-46-5Z"/>
+        <path fill="#dc2138" d="M-40-4L-54-10L-47-10L-29-4Z"/>
+        <path fill="#e6eff3" d="M10 3L-20 29L-9 29L26 3Z"/>
+        <path fill="#12304a" stroke="none" d="M36-7C42-6 46-4 48-1L37-1Z"/>
+        <path fill="none" stroke="#12304a" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="0 8" d="M-20-4H30"/>
+      </g>
+    </g>
+  </g>
+</svg>
+</section>
+
+<style>
+#home{background:light-dark(#fdfefb,#143a54)}
+.block{cursor:grab;outline:none}
+.block.held{cursor:grabbing}
+.block.settle{transition:transform .45s cubic-bezier(.3,1.3,.5,1)}
+.block.settle.quick{transition-duration:.15s}
+.block.fresh g{animation:pop .5s cubic-bezier(.3,1.6,.5,1) backwards}
+.block text{font:58px "Alfa Slab One",Rockwell,Georgia,serif;text-anchor:middle}
+.block:focus-visible .edge{stroke:var(--ink);stroke-width:5}
+.locked .block{cursor:default}
+.locked .block.settle{transition:transform .8s cubic-bezier(.4,0,.2,1)}
+#lawn{fill:light-dark(#8cc76a,#3f7a45);animation:fade .6s .3s backwards}
+#rise{animation:rise .9s .45s cubic-bezier(.3,1.35,.5,1) backwards}
+#row{--n0:light-dark(#c6ced3,#0f2e44);--n1:light-dark(#b6c1c8,#0c273b);--n2:light-dark(#d0d7da,#123449);
+  --trim:light-dark(#dfe5e7,#1d4863);--pane:light-dark(#98a6af,#081d2d);--roof:light-dark(#8e9ca5,#071a29)}
+.near{animation:rise .8s cubic-bezier(.3,1.15,.5,1) backwards}
+@keyframes rise{from{transform:scaleY(0)}}
+@keyframes fade{from{opacity:0}}
+button{font:inherit;font-weight:800;min-height:44px;padding:4px 22px;border:0;border-radius:22px;
+  background:#12304a;color:#fff;cursor:pointer;position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));
+  transform:translateX(-50%);animation:fade .5s 1.6s backwards}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style>
+<section id="home" hidden>
+<svg id="canvas" role="group" aria-label="Five letter blocks">
+  <g id="built" hidden>
+    <rect id="lawn" y="396" height="2000"/>
+    <g id="row" transform="translate(0 400)" aria-hidden="true"></g>
+    <g id="house" transform="translate(0 400)" role="img" aria-label="A slim two-story townhouse with the blocks inside, spelling AUDRA">
+    <!-- Drawn upward from the ground line at 0,0 -->
+    <g id="rise" stroke-linejoin="round">
+      <path fill="#b5533c" stroke="#12304a" stroke-width="4" d="M112-640V-800H164V-640Z"/>
+      <path fill="#12304a" d="M104-814H172V-794H104Z"/>
+      <path fill="#3a86ad" stroke="#12304a" stroke-width="4" d="M-232 0V-650L0-806L232-650V0Z"/>
+      <path fill="#2f7297" d="M170-2V-690L230-649V-2Z"/>
+      <path fill="none" stroke="#12304a" stroke-width="30" stroke-linecap="round" d="M-254-634L0-806L254-634"/>
+      <path fill="none" stroke="#2c5673" stroke-width="8" stroke-linecap="round" d="M-252-640L0-811L252-640"/>
+      <path fill="#ffd66b" stroke="#fff" stroke-width="8" d="M0-664C-13-676-36-690-36-710C-36-734-9-738 0-718C9-738 36-734 36-710C36-690 13-676 0-664Z"/>
+
+      <g id="up"></g>
+
+      <path fill="#fff" stroke="#12304a" stroke-width="4" d="M-244-456H244V-306H-244Z"/>
+      <path fill="#12304a" d="M-226-442H234V-322H-226Z"/>
+
+      <path fill="#fff" stroke="#12304a" stroke-width="4" d="M-172-262H-14V-98H-172Z"/>
+      <path fill="#ffd66b" d="M-160-250H-26V-110H-160Z"/>
+      <path fill="#ffe9a8" d="M-160-250H-90L-160-160Z"/>
+      <path stroke="#fff" stroke-width="7" d="M-93-250V-110M-160-180H-26"/>
+      <path fill="#fff" stroke="#12304a" stroke-width="4" d="M44-276H176V-26H44Z"/>
+      <path fill="#ffd66b" d="M58-262H162V-228H58Z"/>
+      <path fill="#dc2138" d="M58-218H162V-26H58Z"/>
+      <path fill="#b3172b" d="M72-204H148V-134H72ZM72-118H148V-44H72Z"/>
+      <circle cx="152" cy="-122" r="6" fill="#ffd66b"/>
+      <path fill="#d5dfe4" stroke="#12304a" stroke-width="4" d="M36-26H184V-12H36ZM24-12H196V4H24Z"/>
+      <path fill="#4c9a4f" stroke="#12304a" stroke-width="4" d="M-204 2C-224-36-196-62-172-54C-160-86-116-86-104-56C-80-76-40-66-42-38C-14-34-10-8-22 2Z"/>
+      <g fill="#fff"><circle cx="-170" cy="-26" r="6"/><circle cx="-122" cy="-48" r="6"/><circle cx="-92" cy="-20" r="6"/><circle cx="-52" cy="-32" r="6"/></g>
+    </g>
+    </g>
+  </g>
+  <g id="blocks"></g>
+</svg>
+<button id="again" type="button" hidden>Start over</button>
+</section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+
+// ---------- Map: simplified border as [longitude, latitude], clockwise from the northwest ----------
+const border = [[-122.75,49],[-95.15,49],[-95.15,49.38],[-94.6,48.75],[-93,48.6],[-91.5,48.07],[-89.6,48],[-92.1,46.8],
+[-90.8,46.9],[-88.4,47.4],[-87.4,46.5],[-85,46.75],[-84.4,46.5],[-84.1,46],[-84.7,45.95],[-86,45.95],[-87,45.7],[-87.6,45.1],
+[-88,44.55],[-87.1,45.2],[-87.9,43],[-87.6,41.8],[-87.2,41.65],[-86.5,42.1],[-86.3,43.2],[-86.5,44],[-86.2,44.7],[-85.6,45.1],
+[-84.75,45.75],[-83.4,45.2],[-83.3,44.3],[-83.9,43.7],[-82.95,44.05],[-82.45,43],[-83.1,42.2],[-83.4,41.7],[-82.7,41.5],
+[-81.7,41.5],[-80.1,42.15],[-78.9,42.85],[-79.05,43.27],[-77.5,43.25],[-76.4,43.5],[-76.2,44.1],[-75,45],[-71.5,45],[-71,45.3],
+[-70.4,45.8],[-70,46.7],[-69.2,47.45],[-68.3,47.35],[-67.8,47.07],[-67.8,45.7],[-67,44.85],[-68.2,44.3],[-69,44],[-70.2,43.6],
+[-70.7,43],[-70.6,42.65],[-71,42.3],[-70.6,41.95],[-70.5,41.78],[-70,41.8],[-70.2,42.07],[-69.95,41.7],[-70.6,41.55],[-71.4,41.5],
+[-72.9,41.25],[-73.6,40.97],[-72.6,40.98],[-71.9,41.07],[-72.6,40.8],[-73.9,40.57],[-74,40.45],[-74.1,39.75],[-74.9,38.95],
+[-75.5,39.5],[-75.1,38.75],[-75.2,38],[-75.95,37.15],[-75.9,37.9],[-76.2,38.7],[-76.1,39.4],[-76.5,39.1],[-76.4,38.3],[-76.3,37.6],
+[-76,36.9],[-75.5,35.25],[-76.5,34.65],[-77.9,33.9],[-79.3,33.1],[-80.9,32],[-81.4,31.1],[-81.3,30],[-80.55,28.45],[-80.05,26.8],
+[-80.2,25.6],[-80.6,25.15],[-81.15,25.2],[-81.8,26.1],[-82.3,26.9],[-82.8,27.8],[-82.65,28.7],[-83.4,29.6],[-84.1,30.1],
+[-85.3,29.7],[-86.2,30.35],[-87.5,30.28],[-88.1,30.3],[-89.3,30.3],[-89.6,30.1],[-89.4,29.8],[-89.1,29.05],[-90.1,29.15],
+[-91.3,29.4],[-92.2,29.55],[-93.8,29.7],[-94.7,29.35],[-95.9,28.6],[-97.1,27.8],[-97.4,27],[-97.15,25.95],[-98.2,26.05],
+[-99.1,26.4],[-99.5,27.5],[-100.3,28.3],[-100.8,29.25],[-101.4,29.77],[-102.3,29.88],[-102.7,29.7],[-103.15,28.98],[-104,29.3],
+[-104.5,29.65],[-104.9,30.6],[-106.4,31.75],[-108.2,31.78],[-108.2,31.33],[-111.07,31.33],[-114.8,32.5],[-117.12,32.53],
+[-117.3,33],[-118.4,33.75],[-118.5,34.03],[-119.2,34.15],[-120.5,34.45],[-120.65,35.15],[-121.9,36.6],[-122,36.95],[-122.5,37.5],
+[-122.5,37.8],[-123,38],[-123.7,38.9],[-123.8,39.8],[-124.4,40.4],[-124.1,41],[-124.2,42],[-124.55,42.85],[-124.1,44],
+[-123.95,46.2],[-124.1,46.9],[-124.7,48.38],[-123.2,48.15],[-122.75,48.1],[-122.55,47.4],[-122.4,47.9],[-122.5,48.4]];
+
+// Albers equal-area projection, the usual one for US maps
+const rad = Math.PI / 180, s1 = Math.sin(29.5 * rad), n = (s1 + Math.sin(45.5 * rad)) / 2;
+const c = Math.cos(29.5 * rad) ** 2 + 2 * n * s1;
+const albers = ([lon, lat]) => {
+  const r = Math.sqrt(c - 2 * n * Math.sin(lat * rad)) / n, a = n * (lon + 96) * rad;
+  return [r * Math.sin(a), r * Math.cos(a)];
+};
+// Split long edges so the northern border curves
+const fine = border.flatMap((p, i) => {
+  const q = border[(i + 1) % border.length], k = Math.ceil(Math.abs(q[0] - p[0]) / 2) || 1;
+  return Array.from({length: k}, (_, j) => [p[0] + (q[0] - p[0]) * j / k, p[1] + (q[1] - p[1]) * j / k]);
+}).map(albers);
+const xs = fine.map(p => p[0]), ys = fine.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys);
+const scale = 950 / (Math.max(...xs) - x0), top = 85;
+const fit = ([x, y]) => [25 + (x - x0) * scale, top + (y - y0) * scale];
+const place = (lon, lat) => fit(albers([lon, lat]));
+const shape = 'M' + fine.map(p => fit(p).map(v => v.toFixed(1)).join(' ')).join('L') + 'Z';
+$('land').setAttribute('d', shape);
+$('shade').setAttribute('d', shape);
+
+const TACOMA = place(-122.44, 47.25), SEATTLE = place(-122.33, 47.61), NYC = place(-74, 40.71);
+
+// ---------- Story ----------
+const legs = {
+  1: {from: TACOMA, to: NYC, west: ['Tacoma', TACOMA], heading: 0, name: 'Paper airplane, Tacoma to New York City'},
+  2: {from: NYC, to: SEATTLE, west: ['Seattle', SEATTLE], heading: 180, name: 'Jet, New York City to Seattle'}
+};
+const map = $('map'), craft = $('craft'), route = $('route');
+let stage = 1, t = 0, size = 1, grab = null, busy = false;
+
+// The route is a quadratic curve that bows north
+const bend = ({from: a, to: b}) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 270];
+const at = (leg, t) => {
+  const a = leg.from, b = leg.to, m = bend(leg), u = 1 - t;
+  return [0, 1].map(i => u * u * a[i] + 2 * u * t * m[i] + t * t * b[i]);
+};
+const angle = (leg, t) => {
+  const a = leg.from, b = leg.to, m = bend(leg);
+  const [dx, dy] = [0, 1].map(i => (1 - t) * (m[i] - a[i]) + t * (b[i] - m[i]));
+  let turn = Math.atan2(dy, dx) / rad - leg.heading;
+  turn = ((turn + 540) % 360) - 180;
+  // Starts due east or due west, then eases into the direction of the curve
+  return leg.heading + turn * Math.min(1, t / .12);
+};
+
+function moveCraft() {
+  const leg = legs[stage];
+  if (!leg) return;
+  const [x, y] = at(leg, t);
+  // Mirroring keeps the jet the right way up when it flies west
+  craft.setAttribute('transform', `translate(${x} ${y}) rotate(${angle(leg, t)}) scale(${size} ${stage === 2 ? -size : size})`);
+  craft.setAttribute('aria-valuenow', Math.round(t * 100));
+}
+
+function show(el, on) { el.toggleAttribute('hidden', !on); }
+
+function city(id, [x, y], name) {
+  const g = $(id), text = g.querySelector('text');
+  g.setAttribute('transform', `translate(${x} ${y})`);
+  g.querySelector('circle').setAttribute('r', 9 * size);
+  text.setAttribute('font-size', 22 * size);
+  text.setAttribute('y', 50 * size);
+  text.setAttribute('x', id !== 'nyc' ? -12 : size > 1.2 ? 40 : -22);
+  if (name) text.textContent = name;
+}
+
+function draw() {
+  const leg = legs[stage], end = !leg;  // the heart stays once the flights are done
+  const [name, spot] = (leg || legs[2]).west;
+  city('west', spot, name);
+  city('nyc', NYC);
+  show(route, !end);
+  show(craft, !end);
+  show($('heart'), end);
+  show($('paper'), stage === 1);
+  show($('jet'), stage === 2);
+  if (end) {
+    $('heart').setAttribute('transform', `translate(${(SEATTLE[0] + NYC[0]) / 2} 365)`);
+    return;
+  }
+  const m = bend(leg);
+  route.setAttribute('d', `M${leg.from}Q${m} ${leg.to}`);
+  craft.setAttribute('aria-label', leg.name);
+  moveCraft();
+}
+
+function setProgress(value) {
+  if (busy) return;
+  t = Math.max(0, Math.min(1, value));
+  if (t > .985) {
+    t = 1;
+    busy = true;
+    release();
+    craft.classList.add('gone');
+    setTimeout(() => {
+      stage++;
+      t = 0;
+      busy = false;
+      craft.classList.remove('gone');
+      draw();
+      if (stage === 3) waitThenBlocks();
+    }, 280);
+  }
+  moveCraft();
+}
+
+// ---------- Dragging ----------
+const point = e => {
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(map.getScreenCTM().inverse());
+  return [p.x, p.y];
+};
+const nearest = ([x, y]) => {
+  let best = 0, least = Infinity;
+  for (let i = 0; i <= 500; i++) {
+    const p = at(legs[stage], i / 500), d = (p[0] - x) ** 2 + (p[1] - y) ** 2;
+    if (d < least) { least = d; best = i / 500; }
+  }
+  return best;
+};
+function release() {
+  grab = null;
+  craft.classList.remove('held');
+}
+craft.addEventListener('pointerdown', e => {
+  if (busy || grab || e.button) return;
+  const p = point(e), here = at(legs[stage], t);
+  grab = {id: e.pointerId, dx: p[0] - here[0], dy: p[1] - here[1]};
+  craft.setPointerCapture(e.pointerId);
+  craft.classList.add('held');
+});
+craft.addEventListener('pointermove', e => {
+  if (!grab || e.pointerId !== grab.id) return;
+  const p = point(e);
+  setProgress(nearest([p[0] - grab.dx, p[1] - grab.dy]));
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+  craft.addEventListener(type, e => { if (grab && e.pointerId === grab.id) release(); });
+
+// Arrow keys work too: right is east, left is west
+craft.addEventListener('keydown', e => {
+  const east = {ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1}[e.key];
+  if (!east) return;
+  e.preventDefault();
+  setProgress(t + .04 * (stage === 2 ? -east : east));
+});
+
+// ---------- Second scene: the letter blocks ----------
+const WORD = 'AUDRA', S = 84, ROW = 14;  // block size, and height of the finished row in the house
+const paints = [['#dc2f2a', '#a81d1a'], ['#1f78c8', '#14558f'], ['#e39a00', '#a87000'], ['#35a047', '#22702f'], ['#8a4fc0', '#623489']];
+const home = $('home'), canvas = $('canvas');
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+let blocks = [], wide = 1000, tall = 1000, lift = null, timer = 0;
+const clamp = (v, m) => Math.max(-m, Math.min(m, v));
+
+$('up').innerHTML = [-98, 98].map(x => `<g transform="translate(${x} 0)">
+  <path fill="#fff" stroke="#12304a" stroke-width="4" d="M-62-628H62V-486H-62Z"/>
+  <path fill="#ffd66b" d="M-50-616H50V-498H-50Z"/><path fill="#ffe9a8" d="M-50-616H10L-50-545Z"/>
+  <path stroke="#fff" stroke-width="7" d="M0-616V-498M-50-557H50"/>
+  <path fill="#fff" stroke="#12304a" stroke-width="4" d="M-72-490H72V-476H-72Z"/></g>`).join('');
+
+// Quiet neighbours, listed outward from the middle: [width, wall height, roof, wall colour]
+const pane = (x, y, w, h) => `<path fill="var(--trim)" d="M${x - w / 2 - 7} ${y - 7}h${w + 14}v${h + 14}h${-w - 14}Z"/>
+  <path fill="var(--pane)" d="M${x - w / 2} ${y}h${w}v${h}h${-w}Z"/>
+  <path stroke="var(--trim)" stroke-width="5" d="M${x} ${y}v${h}M${x - w / 2} ${y + h / 2}h${w}"/>`;
+const roofs = {
+  flat: (w, h) => `<path fill="var(--roof)" d="M${-w / 2 - 8} ${-h - 26}h${w + 16}v20h-8v14h${-w}v-14h-8Z"/>`,
+  gable: (w, h) => `<path fill="var(--roof)" d="M${-w / 2 - 4} ${-h + 8}L0 ${-h - 112}L${w / 2 + 4} ${-h + 8}Z"/>`,
+  slope: (w, h) => `<path fill="var(--roof)" d="M${-w / 2 - 4} ${-h + 8}L${-w / 2 + 34} ${-h - 84}H${w / 2 - 34}L${w / 2 + 4} ${-h + 8}Z"/>`
+};
+const neighbours = {
+  '-1': [[380, 590, 'flat', 1], [350, 560, 'gable', 0], [390, 610, 'slope', 2], [360, 570, 'flat', 1], [380, 590, 'gable', 0]],
+  1: [[360, 560, 'slope', 0], [390, 600, 'flat', 2], [350, 570, 'gable', 1], [380, 600, 'slope', 0], [360, 560, 'flat', 2]]
+};
+$('row').innerHTML = [-1, 1].map(side => {
+  let edge = 232;
+  return neighbours[side].map(([w, h, roof, tone], i) => {
+    const x = side * (edge + w / 2), door = (i % 2 ? -1 : 1) * w / 4;
+    edge += w;
+    return `<g transform="translate(${x} 0)"><g class="near" style="animation-delay:${.8 + i * .15}s">
+      <path fill="var(--n${tone})" d="M${-w / 2} 0V${-h}H${w / 2}V0Z"/>${roofs[roof](w, h)}
+      ${pane(-w / 4, -h + 60, 78, 124)}${pane(w / 4, -h + 60, 78, 124)}
+      <path fill="var(--trim)" d="M${-w / 2} -316h${w}v12h${-w}Z"/>
+      ${pane(-door, -232, 104, 122)}
+      <path fill="var(--trim)" d="M${door - 50} -238h100V0h-100Z"/><path fill="var(--roof)" d="M${door - 40} -228h80V-12h-80Z"/>
+    </g></g>`;
+  }).join('');
+}).join('');
+
+function shuffled() {
+  const a = [0, 1, 2, 3, 4];
+  do for (let i = 4; i; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  while (a.map(i => WORD[i]).join('') === WORD);
+  return a;
+}
+function scatter() {
+  const step = Math.min((wide - 60) / 5, 180);
+  return shuffled().map((letter, i) => ({letter, x: (i - 2) * step, y: (i % 2 ? 1 : -1) * (50 + Math.random() * 130), r: Math.random() * 24 - 12}));
+}
+function put(b) { b.el.style.transform = `translate(${b.x}px,${b.y}px) rotate(${b.r}deg)`; }
+
+function buildBlocks(list) {
+  $('blocks').replaceChildren();
+  blocks = list.map((b, i) => {
+    const [main, dark] = paints[b.letter], h = S / 2, el = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    el.setAttribute('class', 'block fresh');
+    // Reordering blocks would replay the entrance, so it plays once only
+    el.addEventListener('animationend', () => el.classList.remove('fresh'));
+    el.setAttribute('tabindex', 0);
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', `Block ${WORD[b.letter]}, move with the arrow keys`);
+    el.innerHTML = `<g style="animation-delay:${.7 + i * .12}s">
+      <path fill="#f3dcae" stroke="#12304a" stroke-width="2.5" stroke-linejoin="round" d="M${-h} ${-h}l12-12h${S}l-12 12Z"/>
+      <path fill="${dark}" stroke="#12304a" stroke-width="2.5" stroke-linejoin="round" d="M${h} ${-h}l12-12v${S}l-12 12Z"/>
+      <rect class="edge" x="${-h}" y="${-h}" width="${S}" height="${S}" rx="5" fill="${main}" stroke="#12304a" stroke-width="2.5"/>
+      <rect x="${10 - h}" y="${10 - h}" width="${S - 20}" height="${S - 20}" rx="4" fill="#fff6e0" stroke="${dark}" stroke-width="2"/>
+      <text y="21" fill="${main}">${WORD[b.letter]}</text></g>`;
+    $('blocks').append(el);
+    const block = {...b, el};
+    el.addEventListener('pointerdown', e => pick(e, block));
+    el.addEventListener('pointermove', e => carry(e, block));
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, e => drop(e, block));
+    el.addEventListener('keydown', e => {
+      const d = {ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
+      if (!d || stage !== 4) return;
+      e.preventDefault();
+      el.classList.remove('settle');
+      block.r = 0;
+      moveTo(block, block.x + d[0] * 21, block.y + d[1] * 21);
+      check();
+    });
+    put(block);
+    return block;
+  });
+}
+function moveTo(b, x, y) {
+  b.x = clamp(x, wide / 2 - S / 2 - 16);
+  b.y = clamp(y, tall / 2 - S / 2 - 16);
+  put(b);
+}
+const spot = e => {
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(canvas.getScreenCTM().inverse());
+  return [p.x, p.y];
+};
+function pick(e, b) {
+  if (stage !== 4 || lift || e.button) return;
+  const [x, y] = spot(e);
+  lift = {id: e.pointerId, b, dx: x - b.x, dy: y - b.y};
+  if (b.el !== $('blocks').lastElementChild) for (const o of [...$('blocks').children]) if (o !== b.el) $('blocks').insertBefore(o, b.el);
+  b.el.setPointerCapture(e.pointerId);
+  for (const o of blocks) o.el.classList.remove('fresh');
+  b.el.classList.remove('settle');
+  b.el.classList.add('held');
+  b.r = 0;
+  put(b);
+}
+function carry(e, b) {
+  if (!lift || lift.id !== e.pointerId) return;
+  const [x, y] = spot(e);
+  moveTo(b, x - lift.dx, y - lift.dy);
+}
+function drop(e, b) {
+  if (!lift || lift.id !== e.pointerId) return;
+  lift = null;
+  b.el.classList.remove('held');
+  // Click neatly against a neighbour when dropped close to its side
+  for (const o of blocks) {
+    if (o === b || Math.abs(b.y - o.y) > 36) continue;
+    const x = o.x + Math.sign(b.x - o.x || 1) * S;
+    const taken = blocks.some(q => q !== b && q !== o && Math.abs(q.x - x) < S * .6 && Math.abs(q.y - o.y) < S * .6);
+    if (Math.abs(b.x - x) < 34 && !taken) {
+      b.el.classList.add('settle', 'quick');
+      o.r = 0;
+      put(o);
+      moveTo(b, x, o.y);
+      break;
+    }
+  }
+  check();
+}
+// Solved when the blocks read AUDRA from left to right in a rough row
+function check() {
+  const row = [...blocks].sort((a, b) => a.x - b.x), ys = row.map(b => b.y);
+  const close = row.every((b, i) => !i || (b.x - row[i - 1].x > S * .5 && b.x - row[i - 1].x < S * 1.7));
+  if (!close || Math.max(...ys) - Math.min(...ys) > S * .8 || row.map(b => WORD[b.letter]).join('') !== WORD) return;
+  stage = 5;
+  drawHome();
+}
+function drawHome() {
+  const on = stage >= 4, solved = stage === 5;
+  show(home, on);
+  if (!on) return;
+  show($('built'), solved);
+  show($('again'), solved);
+  canvas.classList.toggle('locked', solved);
+  if (!solved) return;
+  // The house always stands in the middle, and the blocks glide over to it
+  [...blocks].sort((a, b) => a.x - b.x).forEach((b, i) => {
+    b.el.classList.remove('quick');
+    b.el.classList.add('settle');
+    b.el.setAttribute('tabindex', -1);
+    $('blocks').children[i] === b.el || $('blocks').insertBefore(b.el, $('blocks').children[i]);
+    b.x = (i - 2) * S - 2;
+    b.y = ROW + 10;
+    b.r = 0;
+    put(b);
+  });
+}
+const homeSizer = new ResizeObserver(() => {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  measure(w, h);
+  if (stage === 5) drawHome();
+  else for (const b of blocks) moveTo(b, b.x, b.y);
+});
+function measure(w, h) {
+  wide = Math.max(560, 1000 * w / h);
+  tall = wide * h / w;
+  canvas.setAttribute('viewBox', `${-wide / 2} ${-tall / 2} ${wide} ${tall}`);
+  $('lawn').setAttribute('x', -wide);
+  $('lawn').setAttribute('width', wide * 2);
+}
+function openBlocks(saved) {
+  show(home, true);
+  measure(canvas.clientWidth || 1, canvas.clientHeight || 1);
+  buildBlocks(saved || scatter());
+  drawHome();
+  scrollTo({top: home.offsetTop, behavior: calm || saved ? 'auto' : 'smooth'});
+}
+function waitThenBlocks() {
+  clearTimeout(timer);
+  timer = setTimeout(() => { stage = 4; openBlocks(); }, 2600);
+}
+
+$('again').addEventListener('click', () => {
+  stage = 1;
+  t = 0;
+  drawHome();
+  scrollTo({top: 0, behavior: 'auto'});
+  draw();
+  craft.focus({preventScroll: true});
+});
+
+// Keep the aircraft and labels readable on small screens
+const sizer = new ResizeObserver(() => {
+  const w = map.getScreenCTM().a * 1000;
+  size = Math.min(1.9, Math.max(1, 640 / w));
+  draw();
+});
+
+function start(saved) {
+  if (saved && [1, 2, 3, 4, 5].includes(saved.stage)) { stage = saved.stage; t = +saved.t || 0; }
+  if (stage > 3 && saved.blocks?.length !== 5) stage = 3;
+  draw();
+  sizer.observe(map);
+  homeSizer.observe(canvas);
+  if (stage === 3) waitThenBlocks();
+  if (stage > 3) openBlocks(saved.blocks);
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({stage, t, blocks: blocks.map(({letter, x, y, r}) => ({letter, x, y, r}))}));
+if (hot?.ready) hot.ready(start); else start(hot?.data);
+}
+</script>
+</body>
+</html>
