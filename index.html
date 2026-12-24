@@ -525,7 +525,7 @@ function waitThenBlocks() {
 
 // ---------- Final scene: fade to black, then a ballerina in a spotlight ----------
 const finale = $('finale'), light = $('light').getContext('2d'), pen = $('dancer').getContext('2d');
-const RISE = 1350, HOLD = 5000, FADE = 3000;  // milliseconds: house finishes rising, stays, fades
+const RISE = 1350, HOLD = 3000, FADE = 3000;  // milliseconds: house finishes rising, stays, fades
 let unit = 50, midX = 0, floorY = 0, frame = 0, turn = .5;
 
 function waitThenFinale() {
