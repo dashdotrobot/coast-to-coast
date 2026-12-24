@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Coast to coast</title>
-<meta name="claude:search" content="A one-page interactive story in two scenes. On a map of the continental United States you drag a paper airplane from Tacoma to New York City, then fly a jet to Seattle to reveal a big red heart. The page scrolls to five scrambled children's letter blocks, and spelling the name with them makes a slim townhouse rise around them. A small drag-and-drop game, word puzzle or animated love note.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Overpass:wght@500;800&display=swap">
+<meta name="claude:search" content="A one-page interactive story in two scenes. On a map of the continental United States you drag a paper airplane from Tacoma to New York City, then fly a jet to Seattle to reveal a big red heart. The page scrolls to five scrambled children's letter blocks, and spelling the name with them makes a slim townhouse rise around them in a row of gray ones. The scene then fades to black and a ballerina twirls under a spotlight above a save-the-date line. A small drag-and-drop game, word puzzle or animated save-the-date card.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Cormorant+Garamond:wght@600&family=Overpass:wght@500;800&display=swap">
 <style>
 :root{color-scheme:light dark;
   --sea:light-dark(#86cdea,#0b2a42);--deep:light-dark(#5db0d3,#071d2f);
@@ -104,10 +104,6 @@ svg{display:block;width:100%;height:100%;touch-action:none;user-select:none;-web
 .near{animation:rise .8s cubic-bezier(.3,1.15,.5,1) backwards}
 @keyframes rise{from{transform:scaleY(0)}}
 @keyframes fade{from{opacity:0}}
-button{font:inherit;font-weight:800;min-height:44px;padding:4px 22px;border:0;border-radius:22px;
-  background:#12304a;color:#fff;cursor:pointer;position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));
-  transform:translateX(-50%);animation:fade .5s 1.6s backwards}
-button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 </style>
 <section id="home" hidden>
 <svg id="canvas" role="group" aria-label="Five letter blocks">
@@ -147,7 +143,27 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   </g>
   <g id="blocks"></g>
 </svg>
-<button id="again" type="button" hidden>Start over</button>
+</section>
+
+<style>
+#finale{position:fixed;inset:0;z-index:5;background:#000;color:#fff3dc;display:flex;flex-direction:column;
+  justify-content:flex-end;align-items:center;text-align:center;opacity:0;padding:0 16px max(14px,env(safe-area-inset-bottom))}
+#finale.dark{opacity:1;transition:opacity 3s ease-in-out!important}
+#finale canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+#finale.lit canvas{opacity:1;transition:opacity 1.4s ease-out!important}
+#save{position:relative;margin:0 0 10px;font:600 clamp(27px,5.4vw,46px)/1.15 "Cormorant Garamond",Garamond,Georgia,serif;text-wrap:balance;opacity:0}
+#finale.lit #save{opacity:1;transition:opacity 1.6s 1.2s!important}
+button{position:relative;font:inherit;font-size:15px;min-height:44px;padding:4px 20px;border:0;border-radius:22px;
+  background:none;color:#b9ad9a;cursor:pointer;opacity:0}
+#finale.lit button{opacity:1;transition:opacity 1s 3.5s!important}
+button:hover{color:#fff3dc}
+button:focus-visible{outline:2px solid #fff3dc}
+</style>
+<section id="finale" hidden>
+  <canvas id="light"></canvas>
+  <canvas id="dancer" role="img" aria-label="A ballerina twirling on one toe under a single spotlight"></canvas>
+  <p id="save">Save the date: February 12th, 2027.</p>
+  <button id="again" type="button">Start over</button>
 </section>
 
 <script>
@@ -460,13 +476,13 @@ function check() {
   if (!close || Math.max(...ys) - Math.min(...ys) > S * .8 || row.map(b => WORD[b.letter]).join('') !== WORD) return;
   stage = 5;
   drawHome();
+  waitThenFinale();
 }
 function drawHome() {
-  const on = stage >= 4, solved = stage === 5;
+  const on = stage >= 4, solved = stage >= 5;
   show(home, on);
   if (!on) return;
   show($('built'), solved);
-  show($('again'), solved);
   canvas.classList.toggle('locked', solved);
   if (!solved) return;
   // The house always stands in the middle, and the blocks glide over to it
@@ -485,7 +501,7 @@ const homeSizer = new ResizeObserver(() => {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
   measure(w, h);
-  if (stage === 5) drawHome();
+  if (stage >= 5) drawHome();
   else for (const b of blocks) moveTo(b, b.x, b.y);
 });
 function measure(w, h) {
@@ -507,7 +523,255 @@ function waitThenBlocks() {
   timer = setTimeout(() => { stage = 4; openBlocks(); }, 2600);
 }
 
+// ---------- Final scene: fade to black, then a ballerina in a spotlight ----------
+const finale = $('finale'), light = $('light').getContext('2d'), pen = $('dancer').getContext('2d');
+const RISE = 1350, HOLD = 5000, FADE = 3000;  // milliseconds: house finishes rising, stays, fades
+let unit = 50, midX = 0, floorY = 0, frame = 0, turn = .5;
+
+function waitThenFinale() {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    show(finale, true);
+    finale.offsetWidth;  // lets the browser register the clear state so the fade runs
+    finale.classList.add('dark');
+    timer = setTimeout(openFinale, FADE);
+  }, RISE + HOLD);
+}
+function openFinale() {
+  stage = 6;
+  show(finale, true);
+  finale.classList.add('dark');
+  document.documentElement.style.overflow = 'hidden';
+  setStage();
+  finale.classList.add('lit');
+  cancelAnimationFrame(frame);
+  let last = 0;
+  const spin = now => {
+    turn += last ? Math.min(now - last, 60) / 1000 * 3.3 : 0;  // about one turn every two seconds
+    last = now;
+    drawDancer(turn);
+    if (stage === 6 && !calm) frame = requestAnimationFrame(spin);
+  };
+  frame = requestAnimationFrame(spin);
+}
+function closeFinale() {
+  cancelAnimationFrame(frame);
+  clearTimeout(timer);
+  finale.classList.remove('dark', 'lit');
+  show(finale, false);
+  document.documentElement.style.overflow = '';
+}
+
+// Sizes both canvases and paints the beam and its pool of light, which never change
+function setStage() {
+  const w = finale.clientWidth, h = finale.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  if (!w || !h) return;
+  for (const c of [light, pen]) {
+    c.canvas.width = w * dpr;
+    c.canvas.height = h * dpr;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  const captionTop = $('save').offsetTop;
+  unit = Math.max(20, Math.min(w / 6.4, (captionTop - 24) / 9.5, 82));
+  midX = w / 2;
+  floorY = captionTop - unit * .95;
+  const wideEnd = unit * 2.7, beam = light.createLinearGradient(0, 0, 0, floorY);
+  beam.addColorStop(0, 'rgba(255,240,205,.06)');
+  beam.addColorStop(1, 'rgba(255,240,205,.016)');
+  light.fillStyle = beam;
+  for (let i = 0; i < 16; i++) {
+    const k = 1.12 - i * .045, top = unit * .5 * k, low = wideEnd * k;
+    light.beginPath();
+    light.moveTo(midX - top, 0);
+    light.lineTo(midX + top, 0);
+    light.lineTo(midX + low, floorY);
+    light.ellipse(midX, floorY, low, low * .25, 0, 0, Math.PI);
+    light.fill();
+  }
+  light.save();
+  light.translate(midX, floorY);
+  light.scale(1, .25);
+  const pool = light.createRadialGradient(0, 0, 0, 0, 0, wideEnd * 1.12);
+  pool.addColorStop(0, 'rgba(255,238,204,.8)');
+  pool.addColorStop(.7, 'rgba(240,214,176,.5)');
+  pool.addColorStop(1, 'rgba(200,170,140,0)');
+  light.fillStyle = pool;
+  light.beginPath();
+  light.arc(0, 0, wideEnd * 1.12, 0, 7);
+  light.fill();
+  light.restore();
+}
+
+// The dancer is a 3D pose, y up from her toe and z toward the viewer, turned about her standing leg.
+// Everything is seen from slightly above, so nearer points sit lower on screen.
+const TILT = .23;
+const mix = (a, b, k) => a + (b - a) * k;
+function drawDancer(angle) {
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  const spin = ([x, y, z]) => ({x: midX + (x * cos + z * sin) * unit, y: floorY - (y - (z * cos - x * sin) * TILT) * unit, z: z * cos - x * sin});
+  const blob = (x, y, rx, ry, fill) => {
+    pen.fillStyle = fill;
+    pen.beginPath();
+    pen.ellipse(x, y, rx, ry, 0, 0, 7);
+    pen.fill();
+  };
+  // A limb is a smooth, tapering tube through [x, y, z, radius] points, lit along its upper middle
+  const limb = (pts, dark, bright) => {
+    const path = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [a, b, c, d] = [pts[i - 1] || pts[i], pts[i], pts[i + 1], pts[i + 2] || pts[i + 1]];
+      for (let j = 0; j < 12; j++) {
+        const u = j / 12;
+        const q = [0, 1, 2].map(n => .5 * (2 * b[n] + (c[n] - a[n]) * u + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * u * u + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * u ** 3));
+        path.push({...spin(q), r: mix(b[3], c[3], u) * unit});
+      }
+    }
+    path.push({...spin(pts.at(-1)), r: pts.at(-1)[3] * unit});
+    for (const [color, k] of [[dark, 1], [bright, .62]]) {
+      pen.strokeStyle = color;
+      pen.lineCap = 'round';
+      for (let i = 1; i < path.length; i++) {
+        pen.lineWidth = path[i].r * 2 * k;
+        pen.beginPath();
+        pen.moveTo(path[i - 1].x, path[i - 1].y - path[i].r * (1 - k) * .4);
+        pen.lineTo(path[i].x, path[i].y - path[i].r * (1 - k) * .4);
+        pen.stroke();
+      }
+    }
+  };
+  // Outline of a rounded body from [height, half width, half depth] rings
+  const body = (rings, fill) => {
+    const edge = rings.map(([y, a, b]) => [Math.hypot(a * cos, b * sin) * unit, floorY - y * unit]);
+    const side = [...edge.map(([w, y]) => [midX + w, y]), ...edge.reverse().map(([w, y]) => [midX - w, y])];
+    pen.fillStyle = fill;
+    pen.beginPath();
+    side.forEach(([x, y], i) => {
+      const [nx, ny] = side[(i + 1) % side.length], mx = (x + nx) / 2, my = (y + ny) / 2;
+      if (i) pen.quadraticCurveTo(x, y, mx, my); else pen.moveTo(mx, my);
+    });
+    pen.quadraticCurveTo(...side[0], (side[0][0] + side[1][0]) / 2, (side[0][1] + side[1][1]) / 2);
+    pen.fill();
+  };
+  const across = (l, m, r, half) => {
+    const g = pen.createLinearGradient(midX - half * unit, 0, midX + half * unit, 0);
+    g.addColorStop(0, l); g.addColorStop(.45, m); g.addColorStop(1, r);
+    return g;
+  };
+
+  const w = finale.clientWidth, h = finale.clientHeight;
+  pen.clearRect(0, 0, w, h);
+
+  // Legs: one straight on pointe, one bent with the toe at the knee
+  const tights = ['#c98f8d', '#f7d3c8'], satin = ['#c4747c', '#f6b3b4'];
+  const standing = [() => limb([[.1, .85, 0, .115], [.14, 1.7, -.04, .185], [.13, 2.45, .04, .15], [.2, 3.3, .03, .215], [.26, 4.2, 0, .26]], ...tights),
+    () => limb([[.1, .03, .02, .05], [.1, .3, .05, .1], [.1, .62, .02, .12], [.1, .86, 0, .112]], ...satin)];
+  const bent = [() => limb([[-.26, 4.2, 0, .26], [-.95, 3.75, .33, .215], [-1.5, 3.2, .58, .155], [-.95, 2.98, .5, .18], [-.32, 2.66, .36, .11]], ...tights),
+    () => limb([[-.32, 2.66, .36, .112], [-.13, 2.52, .32, .115], [.1, 2.22, .27, .05]], ...satin)];
+  for (const draw of cos > -.1 ? [...standing, ...bent] : [...bent, ...standing]) draw();
+  // Her skirt shades the legs from the light above
+  const shade = pen.createLinearGradient(0, floorY - 4 * unit, 0, floorY);
+  shade.addColorStop(0, 'rgba(38,10,34,.62)');
+  shade.addColorStop(.5, 'rgba(38,10,34,.26)');
+  shade.addColorStop(1, 'rgba(38,10,34,.06)');
+  pen.globalCompositeOperation = 'source-atop';
+  pen.fillStyle = shade;
+  pen.fillRect(0, 0, w, h);
+  // Shadow on the floor, behind the legs
+  pen.globalCompositeOperation = 'destination-over';
+  blob(midX, floorY + unit * .03, unit * 1.75, unit * .4, 'rgba(45,22,30,.3)');
+  blob(midX + unit * .1, floorY + unit * .02, unit * .34, unit * .09, 'rgba(30,12,20,.55)');
+  pen.globalCompositeOperation = 'source-over';
+
+  // Tutu: layers of ruffled net with pleats
+  const layers = [[4.14, 1.72, '#c08c9d', 0], [4.22, 1.86, '#dfb3be', 1.1], [4.3, 1.9, '#f3d6d9', 2.3], [4.38, 1.78, '#fff4f0', 3.7]];
+  for (const [y, radius, color, shift] of layers) {
+    const rim = Array.from({length: 121}, (_, i) => {
+      const a = i / 120 * Math.PI * 2, wave = Math.sin(a * 15 + shift), slow = Math.sin(a * 3 + shift);
+      const rr = radius * (1 + .025 * wave + .02 * slow);
+      return spin([Math.cos(a) * rr, y - .06 + .06 * wave + .05 * slow, Math.sin(a) * rr]);
+    });
+    pen.fillStyle = color;
+    pen.beginPath();
+    rim.forEach((p, i) => i ? pen.lineTo(p.x, p.y) : pen.moveTo(p.x, p.y));
+    pen.fill();
+    if (radius !== 1.78) continue;
+    const hub = floorY - 4.5 * unit;
+    pen.lineWidth = unit * .022;
+    for (let i = 0; i < 120; i += 4) {
+      pen.strokeStyle = i % 8 ? 'rgba(214,150,165,.55)' : 'rgba(255,255,255,.9)';
+      pen.beginPath();
+      pen.moveTo(mix(midX, rim[i].x, .2), mix(hub, rim[i].y, .2));
+      pen.lineTo(mix(midX, rim[i].x, .97), mix(hub, rim[i].y, .97));
+      pen.stroke();
+    }
+  }
+
+  // Upper body, drawn from far to near
+  const skin = ['#a9694c', '#e6ae8a'], hair = '#2e1a17';
+  const arm = s => limb([[s * .47, 5.93, 0, .13], [s * .88, 6.42, .14, .105], [s * .98, 7.0, .24, .09], [s * .72, 7.6, .34, .07], [s * .34, 7.92, .4, .05], [s * .12, 7.93, .42, .025]], ...skin);
+  const at3 = (x, y, z) => spin([x, 6.92 + y, z]);
+  const face = () => {
+    const c = at3(0, 0, .05), nose = at3(0, -.06, .37), chin = at3(0, -.26, .1);
+    blob(nose.x, nose.y, unit * .055, unit * .05, '#dda27e');
+    blob(c.x, c.y, unit * .3, unit * .38, across('#c98a68', '#f0bd9a', '#b97a5a', .32));
+    blob(chin.x, chin.y, unit * .15, unit * .13, '#e3aa86');
+    pen.lineCap = 'round';
+    for (const s of [-1, 1]) {
+      const a = at3(s * .2, .01, .27), b = at3(s * .07, .01, .32), m = at3(s * .14, -.045, .33);
+      const cheek = at3(s * .17, -.13, .26);
+      if (m.z < .13) continue;
+      blob(cheek.x, cheek.y, unit * .06, unit * .04, 'rgba(214,92,92,.35)');
+      pen.strokeStyle = hair;
+      pen.lineWidth = unit * .03;
+      pen.beginPath();
+      pen.moveTo(a.x, a.y);
+      pen.quadraticCurveTo(m.x, m.y + unit * .03, b.x, b.y);
+      pen.stroke();
+    }
+    const lip = at3(0, -.21, .32);
+    if (lip.z > .1) blob(lip.x, lip.y, unit * .065 * Math.max(.45, cos), unit * .028, '#b8283a');
+  };
+  const cap = () => { const c = at3(0, .1, -.09); blob(c.x, c.y, unit * .325, unit * .345, hair); };
+  const crown = () => { const c = at3(0, .27, .02); blob(c.x, c.y, unit * .27, unit * .15, hair); };
+  const bun = () => {
+    const c = at3(0, .4, -.24);
+    blob(c.x, c.y, unit * .18, unit * .165, hair);
+    blob(c.x - unit * .04, c.y - unit * .06, unit * .08, unit * .05, '#6b4236');
+    const band = at3(0, .3, -.17);
+    blob(band.x, band.y, unit * .15, unit * .045, '#dc2138');
+  };
+  const torso = () => {
+    body([[5.5, .4, .27], [5.75, .47, .25], [5.98, .5, .17], [6.12, .24, .14], [6.3, .125, .125], [6.75, .125, .125]], across('#b57253', '#ecb794', '#a4664a', .5));
+    body([[4.36, .46, .4], [4.6, .36, .31], [4.9, .29, .25], [5.3, .4, .33], [5.62, .43, .33], [5.72, .38, .28]], across('#8f1024', '#ec3a50', '#7d0c1e', .45));
+  };
+  const head = () => {
+    const parts = cos > 0 ? [bun, cap, face, crown] : [face, crown, cap, bun];
+    for (const draw of parts) draw();
+  };
+  const armZ = s => -s * sin * .7 + cos * .24;
+  const order = [[-1, armZ(-1)], [1, armZ(1)]].sort((a, b) => a[1] - b[1]);
+  for (const [s, z] of order) if (z < 0) arm(s);
+  torso();
+  head();
+  for (const [s, z] of order) if (z >= 0) arm(s);
+
+  // Warm light falling from above
+  const glow = pen.createLinearGradient(0, floorY - 8 * unit, 0, floorY - 4.4 * unit);
+  glow.addColorStop(0, 'rgba(255,240,205,.34)');
+  glow.addColorStop(1, 'rgba(255,240,205,0)');
+  pen.globalCompositeOperation = 'source-atop';
+  pen.fillStyle = glow;
+  pen.fillRect(0, 0, w, floorY - 4.4 * unit);
+  pen.globalCompositeOperation = 'source-over';
+}
+const finaleSizer = new ResizeObserver(() => {
+  if (stage !== 6) return;
+  setStage();
+  drawDancer(turn);
+});
+
 $('again').addEventListener('click', () => {
+  closeFinale();
   stage = 1;
   t = 0;
   drawHome();
@@ -524,13 +788,17 @@ const sizer = new ResizeObserver(() => {
 });
 
 function start(saved) {
-  if (saved && [1, 2, 3, 4, 5].includes(saved.stage)) { stage = saved.stage; t = +saved.t || 0; }
+  if (saved && [1, 2, 3, 4, 5, 6].includes(saved.stage)) { stage = saved.stage; t = +saved.t || 0; }
   if (stage > 3 && saved.blocks?.length !== 5) stage = 3;
   draw();
   sizer.observe(map);
   homeSizer.observe(canvas);
   if (stage === 3) waitThenBlocks();
   if (stage > 3) openBlocks(saved.blocks);
+  if (stage === 5) waitThenFinale();
+  if (stage === 6) openFinale();
+  finaleSizer.observe(finale);
+  finaleSizer.observe($('save'));
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({stage, t, blocks: blocks.map(({letter, x, y, r}) => ({letter, x, y, r}))}));
